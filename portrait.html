@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@800&display=swap">
 <style>
   /* 教育部標準楷書（開放授權，字形等同標楷體）：字型檔直接從 CDN 載入，每台裝置都用同一套字 */
-  @font-face { font-family: "EduKai"; src: url("https://cdn.jsdelivr.net/npm/@fontpkg/tw-moe-std-kai@4.0.0/edukai-4.0.ttf") format("truetype"); font-display: swap; }
+  @font-face { font-family: "MoeLi"; src: url("https://cdn.jsdelivr.net/npm/@fontpkg/tw-moe-li@3.0.0/MoeLI(%E9%9A%B8%E6%9B%B83.0%E7%89%881080724%E4%B8%8A%E7%B6%B2).ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "EduKai"; src: url("https://cdn.jsdelivr.net/npm/@fontpkg/tw-moe-std-kai@4.0.0/edukai-4.0.ttf") format("truetype"); font-display: swap; }
   :root { --ink:#1d2420; --muted:#5d6a62; --line:#d5dcd6; --bg:#f3f5f2; --card:#ffffff; --accent:#1f8a2e; --accent-ink:#ffffff; }
   @media (prefers-color-scheme: dark) { :root { --ink:#e9efe9; --muted:#9aa89e; --line:#35403a; --bg:#161b18; --card:#1f2622; --accent:#39b54a; --accent-ink:#0c140e; } }
   * { box-sizing: border-box; }
@@ -119,22 +120,29 @@ function drawLine(ctx, text, s, top, hgt, maxW) {
 
 // 會長版（量自「40許俊民」那張，1754×2480）：沒有框，純藍字 rgb(0,0,255) 加白邊約 5px，排在最下面一排。
 // 左：「第卌屆會長」每字約 125×105、字距 147、左起 67、字中心高 2257；右：姓名每字約 205×199、字距 237、左起 988、字中心高 2301。
-const LIHEI = '"Chiron GoRound TC","Yuanti TC","PingFang TC","Microsoft JhengHei",sans-serif';   // 原圖是粗圓筆畫帶隸書尾的字（字型名稱查不到）：用開放授權的粗圓體，網頁自己載入
+const LIHEI = '"MoeLi","Chiron GoRound TC","Yuanti TC","PingFang TC","Microsoft JhengHei",sans-serif';   // 原圖是粗圓筆畫帶隸書尾的字（字型名稱查不到）：用開放授權的粗圓體，網頁自己載入
 function drawBlock(ctx, s, text, x0, pitch, cy, charH, maxW) {
   const chars = Array.from(text); if (!chars.length) return;
   let k = 1; const span = n => pitch * (n - 1) + charH * 1.05;
   if (span(chars.length) > maxW) k = maxW / span(chars.length);          // 字多就整組縮小
-  let size = charH * s * k; ctx.font = `800 ${size}px ${LIHEI}`;
+  const moe = !!(document.fonts && document.fonts.check('40px "MoeLi"', '國')), wt = moe ? 400 : 800;   // 教育部隸書只有一種粗細：用 400，免得瀏覽器再自動加粗把字糊掉
+  let size = charH * s * k; ctx.font = `${wt} ${size}px ${LIHEI}`;
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
   let m = ctx.measureText('國'), gh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
   const gw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;   // 隸書類字形偏扁偏寬：高、寬都不能超過原圖一個字的大小
-  if (gh > 0 && gw > 0) { size *= Math.min(charH * s * k / gh, pitch * 0.86 * s * k / gw); ctx.font = `800 ${size}px ${LIHEI}`; m = ctx.measureText('國'); }
+  if (gh > 0 && gw > 0) { size *= Math.min(charH * s * k / gh, pitch * 0.86 * s * k / gw); ctx.font = `${wt} ${size}px ${LIHEI}`; m = ctx.measureText('國'); }
   const base = cy * s + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
   ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 10 * s * k; ctx.fillStyle = 'rgb(0,0,255)';
   const xs = chars.map((c, i) => (x0 + charH * 0.6 + pitch * k * i) * s);
-  const fat = charH * (charH > 150 ? 0.03 : 0.012) * s * k;                                       // 原圖筆畫比粗圓體再粗一點：藍色多描一圈
-  ctx.lineWidth = 10 * s * k + fat; chars.forEach((c, i) => ctx.strokeText(c, xs[i], base));
-  ctx.strokeStyle = 'rgb(0,0,255)'; ctx.lineWidth = fat; chars.forEach((c, i) => { ctx.strokeText(c, xs[i], base); ctx.fillText(c, xs[i], base); });
+  const fat = charH * (moe ? 0.022 : (charH > 150 ? 0.03 : 0.012)) * s * k;                                       // 原圖筆畫比粗圓體再粗一點：藍色多描一圈
+  // 教育部隸書沒有「卌」：用「卅」左右各錯開半個豎距疊兩次（三豎變四豎），整個字再壓窄一點
+  const each = (fn) => chars.forEach((c, i) => {
+    if (c !== '卌') { fn(c, xs[i], base); return; }
+    const d = ctx.measureText('卅').width * 0.26; ctx.save(); ctx.translate(xs[i], base); ctx.scale(0.84, 1); fn('卅', -d / 2, 0); fn('卅', d / 2, 0); ctx.restore();
+  });
+  ctx.lineWidth = 10 * s * k + fat; each((c, x, y) => ctx.strokeText(c, x, y));
+  ctx.strokeStyle = 'rgb(0,0,255)'; ctx.lineWidth = fat; each((c, x, y) => { ctx.strokeText(c, x, y); ctx.fillText(c, x, y); });
+  if (document.fonts && !document.fonts.check(`800 40px "MoeLi"`, text)) document.fonts.load(`800 40px "MoeLi"`, text).then(() => { if (!drawBlock.busy) { drawBlock.busy = 1; redraw(); drawBlock.busy = 0; } }, () => {});
   if (document.fonts && !document.fonts.check(`800 40px "Chiron GoRound TC"`, text)) document.fonts.load(`800 40px "Chiron GoRound TC"`, text).then(() => { if (!drawBlock.busy) { drawBlock.busy = 1; redraw(); drawBlock.busy = 0; } }, () => {});
 }
 // 原圖字型＝華康隸書體W7（付費字型，網頁不能內建）。裝置有裝就照原圖規格排：
@@ -156,6 +164,27 @@ function drawLiBlock(ctx, s, text, size, xs, left, pitch, cy, maxW) {
   const put = fn => chars.forEach((c, i) => { ctx.save(); ctx.translate(x0 + pitch * s * k * i, base); ctx.scale(xs, 1); fn(c); ctx.restore(); });
   put(c => ctx.strokeText(c, 0, 0)); put(c => ctx.fillText(c, 0, 0)); ctx.restore();
 }
+// 12/31：沒裝華康的裝置改用「排好的字圖」（atlas.js，make_atlas.py 用華康隸書體W7 產生；字型檔不上網）。
+// 字圖只有藍字；白邊在這裡畫：先把整排的白邊畫完、再畫藍字。位置算法同 drawLiBlock。
+const _liImg = {};
+function liReady(set, text) { const A = (typeof LI_ATLAS !== 'undefined') && LI_ATLAS[set]; return !!A && Array.from(text).length > 0 && Array.from(text).every(c => A.g[c]); }
+function liTile(set, c) {
+  const key = set + c;
+  if (!_liImg[key]) { const im = new Image(); im.onload = () => { im._ok = 1; clearTimeout(liTile.t); liTile.t = setTimeout(redraw, 40); }; im.src = LI_ATLAS[set].g[c].u; _liImg[key] = im; }
+  return _liImg[key];
+}
+function liWhite(im) {
+  if (!im._w) { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); im._w = c; }
+  return im._w;
+}
+function drawAtlasBlock(ctx, s, set, text, left, pitch, cy, maxW) {
+  const A = LI_ATLAS[set], chars = Array.from(text);
+  const k = Math.min(1, maxW / (pitch * (chars.length - 1) + A.size * A.xs)), u = s * k;
+  const base = cy * s + A.M * u, x0 = left * s - A.g[chars[0]].l * u, e = 5 * u;
+  const put = fn => chars.forEach((c, i) => { const im = liTile(set, c); if (im._ok) fn(im, x0 + pitch * u * i - A.ox * u, base - A.oy * u, A.w * u, A.h * u); });
+  put((im, x, y, w, h) => { const wim = liWhite(im); for (let a = 0; a < 32; a++) { const t = a / 32 * 2 * Math.PI; ctx.drawImage(wim, x + Math.cos(t) * e, y + Math.sin(t) * e, w, h); } });
+  put((im, x, y, w, h) => ctx.drawImage(im, x, y, w, h));
+}
 function drawPresident(ctx, s, title, name) {
   const n = Array.from(name).length;
   if (hasLiShu()) {
@@ -163,7 +192,10 @@ function drawPresident(ctx, s, title, name) {
     drawLiBlock(ctx, s, name, 281.5, 0.811, n >= 3 ? 988 : 988 + (3 - n) * 230.3 / 2, 230.3, 2305, 1754 - 30 - 988);
     return;
   }
-  drawBlock(ctx, s, title, 67, 147, 2257, 105, 780);
+  const nx = n >= 3 ? 988 : 988 + (3 - n) * 230.3 / 2;
+  if (liReady('T', title)) drawAtlasBlock(ctx, s, 'T', title, 67, 145.2, 2257, 780); else drawBlock(ctx, s, title, 67, 147, 2257, 105, 780);
+  if (liReady('N', name)) { drawAtlasBlock(ctx, s, 'N', name, nx, 230.3, 2305, 1754 - 30 - 988); return; }
+
   const x0 = n >= 3 ? 988 : 988 + (3 - n) * 237 / 2;                       // 兩個字就置中在原本三個字的範圍
   drawBlock(ctx, s, name, x0, 237, 2301, 199, n > 3 ? 1754 - 40 - 988 : 760);
 }
